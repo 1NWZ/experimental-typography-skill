@@ -127,4 +127,5 @@ def group_ink(group, short_edge, overrides):
         width, height = max(1, round(mask.width * ratio)), max(1, round(mask.height * ratio))
         check_size(width, height)
         masks[index] = mask.resize((width, height), Image.Resampling.LANCZOS)
-    return join_glyphs(masks, group, ink_height) if independent else masks[0]
+    ink = join_glyphs(masks, group, ink_height) if independent else masks[0]
+    return ink, font.getname()

@@ -5,6 +5,7 @@ import argparse
 import hashlib
 from io import BytesIO
 import json
+from math import atan2, degrees
 import os
 from pathlib import Path
 import sys
@@ -144,16 +145,29 @@ def placement(size, group, mask):
                        group.get("shear_x", 0))
 
 
+def measure_guide(size, target, guide):
+    start, end = np.array(guide["points"]) * size
+    reference = end - start
+    if not np.any(reference):
+        raise ValueError("guide points must be distinct")
+    side = ("top", "right", "bottom", "left").index(guide["edge"])
+    edge = target[(side + 1) % 4] - target[side]
+    cross = reference[0] * edge[1] - reference[1] * edge[0]
+    angle = degrees(atan2(abs(cross), abs(reference @ edge)))
+    return {"feature": guide["feature"], "edge": guide["edge"], "angle_degrees": round(angle, 1)}
+
+
 def ink_patch(size, group, fonts):
     if group["weight"] == "bold":
         text = group["text"]
         name = unicodedata.name(text, "") if len(text) == 1 else ""
         if not name.startswith(("CJK UNIFIED IDEOGRAPH", "CJK COMPATIBILITY IDEOGRAPH")):
             raise ValueError("the bold group must be one Han character")
-    mask = group_ink(group, min(size), fonts)
+    mask, font_face = group_ink(group, min(size), fonts)
     if "warp" in group:
         mask = warp_local(mask, group["warp"])
-    alpha, (x, y) = project(mask, placement(size, group, mask))
+    target = placement(size, group, mask)
+    alpha, (x, y) = project(mask, target)
     box = max(0, x), max(0, y), min(size[0], x + alpha.width), min(size[1], y + alpha.height)
     if box[0] >= box[2] or box[1] >= box[3]:
         raise ValueError("text group is outside the photo")
@@ -172,7 +186,20 @@ def ink_patch(size, group, fonts):
     if not tight:
         raise ValueError("group has no ink at the requested opacity")
     bounds = tuple(value + origin for value, origin in zip(tight, box[:2] * 2))
-    return clipped.crop(tight), bounds, visible_mass / full_mass
+    patch = clipped.crop(tight)
+    summary = {
+        "text": group["text"],
+        "bounds": bounds,
+        "visible_fraction": round(visible_mass / full_mass, 5),
+        "font_face": font_face,
+        "span_fraction": (round(patch.width / size[0], 4), round(patch.height / size[1], 4)),
+    }
+    custom_font = fonts.get(group["weight"])
+    if custom_font and custom_font[2] is not None:
+        summary["font_weight_axis"] = custom_font[2]
+    if "guide" in group:
+        summary["guide"] = measure_guide(size, target, group["guide"])
+    return patch, bounds, summary
 
 
 def composite(photo, design, fonts):
@@ -183,7 +210,7 @@ def composite(photo, design, fonts):
     summaries = []
     for index, group in enumerate(design["groups"], start=1):
         try:
-            alpha, bounds, visible_fraction = ink_patch(canvas.size, group, fonts)
+            alpha, bounds, summary = ink_patch(canvas.size, group, fonts)
             if protected is not None:
                 reserved = protected.crop(bounds).convert("L")
                 if ImageChops.multiply(alpha, reserved).getbbox():
@@ -198,8 +225,7 @@ def composite(photo, design, fonts):
         overlay.putalpha(alpha)
         canvas.paste(Image.alpha_composite(canvas.crop(bounds), overlay), bounds[:2])
         all_ink.paste(ImageChops.lighter(all_ink.crop(bounds), alpha), bounds[:2])
-        summaries.append({"text": group["text"], "bounds": bounds,
-                          "visible_fraction": round(visible_fraction, 5)})
+        summaries.append(summary)
     covered = int(np.asarray(all_ink).sum()) / (255 * base.width * base.height)
     result = canvas.convert(base.mode)
     result.info.clear()
