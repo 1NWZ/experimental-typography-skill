@@ -22,7 +22,8 @@ from render import composite, read_json
 
 GROUPS = [
     {"text": "风", "weight": "bold", "color": "#184FE4", "size": 0.13,
-     "quad": [[0.12, 0.2], [0.34, 0.16], [0.37, 0.31], [0.14, 0.38]]},
+     "quad": [[0.12, 0.2], [0.34, 0.16], [0.37, 0.31], [0.14, 0.38]],
+     "guide": {"feature": "树冠上沿", "points": [[0.37, 0.31], [0.14, 0.38]], "edge": "bottom"}},
     {"text": "浮光", "weight": "thin", "color": "#9DC44D", "size": 0.11,
      "anchor": [0.74, 0.7], "scale": [0.38, 1.43], "direction": "vertical",
      "glyphs": [{}, {"rotation": -17, "offset": [0.08, 0.04]}],
@@ -77,6 +78,8 @@ class LayoutTests(unittest.TestCase):
             Draft202012Validator.check_schema(schema)
         case = read_json(ROOT / "examples" / "review-layout.json", "layout")
         self.assertEqual(len(case["photos"]), 5)
+        still_life = read_json(ROOT / "examples" / "melon-layout.json", "layout")["photos"][0]
+        self.assertTrue(all("guide" in group for group in still_life["groups"]))
         schema = json.loads((ROOT / "references" / "layout.schema.json").read_text())
         validator = Draft202012Validator(schema)
         plan = layout_for([{"id": "001", "sha256": "a" * 64}])
@@ -109,6 +112,15 @@ class LayoutTests(unittest.TestCase):
         np.testing.assert_array_equal(before[~painted], after[~painted])
         self.assertTrue(np.any(before[painted] != after[painted]))
         self.assertEqual(len(summary["groups"]), 2)
+        self.assertEqual(summary["groups"][0]["guide"],
+                         {"feature": "树冠上沿", "edge": "bottom", "angle_degrees": 0.0})
+        for entry in summary["groups"]:
+            left, top, right, bottom = entry["bounds"]
+            self.assertEqual(entry["span_fraction"],
+                             (round((right - left) / source.width, 4),
+                              round((bottom - top) / source.height, 4)))
+            self.assertEqual(len(entry["font_face"]), 2)
+            self.assertTrue(all(entry["font_face"]))
         with self.assertRaisesRegex(ValueError, "protected subject"):
             composite(source, {"groups": GROUPS,
                                "keep_clear": [[[0, 0], [1, 0], [1, 1], [0, 1]]]}, fonts)
@@ -154,6 +166,11 @@ class BatchTests(unittest.TestCase):
             self.assertIn("source SHA-256 changed", rendered.stderr)
             outputs = list(output.glob("*.png"))
             self.assertEqual([item.name for item in outputs], ["001.png"])
+            report = json.loads(rendered.stdout)
+            self.assertEqual(report["id"], "001")
+            for entry in report["groups"]:
+                self.assertEqual(len(entry["font_face"]), 2)
+                self.assertTrue(all(0 < span <= 1 for span in entry["span_fraction"]))
             with Image.open(outputs[0]) as result:
                 self.assertEqual(result.size, (190, 300))
                 self.assertEqual(result.getpixel((0, 0)), (80, 126, 172))
