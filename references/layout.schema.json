@@ -221,6 +221,9 @@
           "type": "boolean",
           "default": false
         },
+        "guide": {
+          "$ref": "#/$defs/guide"
+        },
         "warp": {
           "type": "array",
           "minItems": 1,
@@ -302,6 +305,34 @@
           }
         }
       ]
+    },
+    "guide": {
+      "type": "object",
+      "required": ["feature", "points", "edge"],
+      "properties": {
+        "feature": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Visible source feature that the selected text edge follows."
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "edge": {
+          "enum": ["top", "right", "bottom", "left"]
+        }
+      },
+      "additionalProperties": false
     },
     "glyph": {
       "type": "object",
