@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Experimental Typography V4 layout",
+  "type": "object",
+  "required": [
+    "version",
+    "photos"
+  ],
+  "properties": {
+    "version": {
+      "const": "4.0"
+    },
+    "photos": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 999,
+      "items": {
+        "$ref": "#/$defs/photo"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "photo": {
+      "type": "object",
+      "required": [
+        "source_id",
+        "source_sha256",
+        "design_note",
+        "groups"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^[0-9]{3}$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "design_note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320
+        },
+        "keep_clear": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 24,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/group"
+          },
+          "contains": {
+            "required": [
+              "weight"
+            ],
+            "properties": {
+              "weight": {
+                "const": "bold"
+              }
+            }
+          },
+          "minContains": 0,
+          "maxContains": 1,
+          "allOf": [
+            {
+              "contains": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "quad"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "warp"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "shear_x"
+                    ],
+                    "properties": {
+                      "shear_x": {
+                        "anyOf": [
+                          {
+                            "maximum": -8
+                          },
+                          {
+                            "minimum": 8
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "text",
+        "color",
+        "weight",
+        "size"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "weight": {
+          "enum": [
+            "thin",
+            "bold"
+          ]
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.008,
+          "maximum": 0.35
+        },
+        "direction": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "default": "horizontal"
+        },
+        "tracking": {
+          "type": "number",
+          "minimum": -0.15,
+          "maximum": 0.6
+        },
+        "scale": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0.12,
+            "maximum": 3.5
+          },
+          "description": "Independent factors for width and height."
+        },
+        "rotation": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 60
+        },
+        "shear_x": {
+          "type": "number",
+          "minimum": -50,
+          "maximum": 50
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "default": 1
+        },
+        "anchor": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "description": "Visual center of the group in normalized source image coordinates."
+        },
+        "quad": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": -0.25,
+              "maximum": 1.25
+            },
+            "description": "Source-normalized output corner."
+          }
+        },
+        "allow_crop": {
+          "type": "boolean",
+          "default": false
+        },
+        "warp": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/warp_handle"
+          }
+        },
+        "glyphs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 48,
+          "items": {
+            "$ref": "#/$defs/glyph"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "anchor"
+          ],
+          "not": {
+            "required": [
+              "quad"
+            ]
+          }
+        },
+        {
+          "required": [
+            "quad"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "anchor"
+                ]
+              },
+              {
+                "required": [
+                  "rotation"
+                ]
+              },
+              {
+                "required": [
+                  "shear_x"
+                ]
+              },
+              {
+                "required": [
+                  "scale"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "weight"
+            ],
+            "properties": {
+              "weight": {
+                "const": "bold"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "text": {
+                "minLength": 1,
+                "maxLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "glyph": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "scale": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0.12,
+            "maximum": 3.5
+          }
+        },
+        "rotation": {
+          "type": "number",
+          "minimum": -50,
+          "maximum": 50
+        },
+        "shear_x": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": 40
+        },
+        "offset": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": -0.75,
+            "maximum": 0.75
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "warp_handle": {
+      "type": "object",
+      "required": [
+        "center",
+        "radius",
+        "offset"
+      ],
+      "properties": {
+        "center": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0.12,
+          "maximum": 0.75
+        },
+        "offset": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": -0.35,
+            "maximum": 0.35
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
